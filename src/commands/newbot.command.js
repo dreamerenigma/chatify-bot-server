@@ -36,13 +36,7 @@ export async function handleNewBotCommand(context) {
   const { botId, conversationId, userId, text, session } = context;
 
   if (!session) {
-    await createSession({
-      botId,
-      conversationId,
-      command: COMMAND_NAME,
-      step: 'waiting_for_name',
-      data: {},
-    });
+    await createSession({ botId, conversationId, command: COMMAND_NAME, step: 'waiting_for_name', data: {} });
 
     return {
       text: 'Итак, новый бот. Как мы его назовём? Пожалуйста, выберите имя для своего бота.',
@@ -53,21 +47,12 @@ export async function handleNewBotCommand(context) {
     const name = text.trim();
 
     if (name.length < 3 || name.length > 64) {
-      return {
-        text: 'Название должно содержать от 3 до 64 символов. Попробуйте ещё раз.',
-      };
+      return { text: 'Название должно содержать от 3 до 64 символов. Попробуйте ещё раз.' };
     }
 
-    await updateSession({
-      botId,
-      conversationId,
-      step: 'waiting_for_username',
-      data: { ...session.data, name },
-    });
+    await updateSession({ botId, conversationId, step: 'waiting_for_username', data: { ...session.data, name } });
 
-    return {
-      text: getUsernamePrompt(),
-    };
+    return { text: getUsernamePrompt() };
   }
 
   if (session.step === 'waiting_for_username') {
@@ -83,30 +68,19 @@ export async function handleNewBotCommand(context) {
     }
 
     try {
-      const bot = await createBot(userId, {
-        name: session.data.name,
-        username,
-      });
+      const bot = await createBot(userId, { name: session.data.name, username });
 
       await deleteSession(botId, conversationId);
 
-      return {
-        text: getSuccessMessage(bot),
-      };
+      return { text: getSuccessMessage(bot) };
     } catch (error) {
       if (error.code === 'USERNAME_TAKEN') {
-        return {
-          text: 'Этот username уже занят. Пожалуйста, выберите другой.',
-        };
+        return { text: 'Этот username уже занят. Пожалуйста, выберите другой.' };
       }
 
       throw error;
     }
   }
 
-  return {
-    text:
-      'Сценарий создания бота находится в неизвестном состоянии. ' +
-      'Используйте /cancel и попробуйте снова.',
-  };
+  return { text: 'Сценарий создания бота находится в неизвестном состоянии. ' + 'Используйте /cancel и попробуйте снова.' };
 }

@@ -48,7 +48,7 @@ export async function handleMyBotMenu(context) {
   const username = toCamelCase(bot.username);
 
   return {
-    text: `${bot.name}\n@${username}`,
+    text: `Вот: ${bot.name}\n@${username}.\nЧто бы вы хотели сделать со своим ботом?`,
     metadata: {
       keyboard: {
         type: 'inline',
@@ -79,7 +79,7 @@ export async function handleMyBotMenu(context) {
             callbackData: `mybot:delete:${bot.id}`,
           },
           {
-            text: '⬅ Back to Bot List',
+            text: '« Back to Bot List',
             callbackData: 'mybots',
             colSpan: 2,
           },

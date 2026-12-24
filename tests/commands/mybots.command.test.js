@@ -112,7 +112,7 @@ test('handleMyBotMenu returns selected bot menu', async () => {
       'Payments',
       'Transfer Ownership',
       'Delete Bot',
-      '⬅ Back to Bot List',
+      '« Back to Bot List',
     ]
   );
 
