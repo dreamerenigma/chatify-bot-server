@@ -2,7 +2,8 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { db } from '../../src/config/firebase.js';
-import { handleMyBotsCommand, handleMyBotMenu } from '../../src/commands/mybots.command.js';
+import { handleMyBotsCommand, handleMyBotMenu, handleEditBotMenu } from '../../src/commands/mybots.command.js';
+import { handleMyBotsCallback } from '../../src/commands/mybots.callback.handler.js';
 
 const fixtures = [];
 
@@ -57,7 +58,7 @@ test('handleMyBotMenu returns selected bot menu', async () => {
   const botId = await createBotFixture({ name: 'Photo Cherry Bot', username: 'photo_cherry_bot', ownerId: userId });
   const result = await handleMyBotMenu({ userId, botId });
 
-  assert.equal(result.text, 'Вот: Photo Cherry Bot\n@PhotoCherryBot.\nЧто бы вы хотели сделать со своим ботом?');
+  assert.equal(result.text, 'Держите: Photo Cherry Bot\n@PhotoCherryBot.\nЧто бы вы хотели сделать со своим ботом?');
 
   const buttons = result.metadata.keyboard.buttons;
 
@@ -85,4 +86,50 @@ test('handleMyBotMenu does not allow access to another user bot', async () => {
   const botId = await createBotFixture({ name: 'Private Bot', username: 'private_bot', ownerId });
 
   await assert.rejects(() => handleMyBotMenu({ userId: anotherUserId, botId }), (error) => error.code === 'BOT_NOT_FOUND');
+});
+
+test('handleEditBotMenu returns bot editing menu', async () => {
+  const userId = `user-${randomUUID()}`;
+  const botId = await createBotFixture({ name: 'Photo Cherry Bot', username: 'photo_cherry_bot', ownerId: userId });
+  const result = await handleEditBotMenu({ userId, botId });
+
+  assert.equal(
+    result.text,
+    'Edit @PhotoCherryBot info.\n\n' +
+    'Name: Photo Cherry Bot\n' +
+    'About: 🚫\n' +
+    'Description: 🚫\n' +
+    'Description picture: 🚫 no description picture\n' +
+    'Botpic: 🖼 has a botpic\n' +
+    'Commands: no commands yet\n' +
+    'Privacy Policy: 🚫'
+  );
+
+  const buttons = result.metadata.keyboard.buttons;
+
+  assert.equal(buttons.length, 8);
+
+  assert.deepEqual(
+    buttons.map((button) => button.text),
+    [
+      'Edit Name',
+      'Edit About',
+      'Edit Description',
+      'Edit Description Picture',
+      'Edit Botpic',
+      'Edit Commands',
+      'Edit Privacy Policy',
+      '« Back to Bot List',
+    ]
+  );
+
+  assert.equal(buttons[7].callbackData, 'mybots');
+});
+
+test('handleMyBotsCallback opens bot editing menu', async () => {
+  const userId = `user-${randomUUID()}`;
+  const botId = await createBotFixture({ name: 'Photo Cherry Bot', username: 'photo_cherry_bot', ownerId: userId });
+  const result = await handleMyBotsCallback({ userId, callbackData: `mybot:edit:${botId}` });
+
+  assert.match(result.text, /^Edit @PhotoCherryBot info\./);
 });

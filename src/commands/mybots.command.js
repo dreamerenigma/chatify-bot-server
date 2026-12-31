@@ -35,7 +35,7 @@ export async function handleMyBotMenu(context) {
   const username = toCamelCase(bot.username);
 
   return {
-    text: `Вот: ${bot.name}\n@${username}.\nЧто бы вы хотели сделать со своим ботом?`,
+    text: `Держите: ${bot.name}\n@${username}.\nЧто бы вы хотели сделать со своим ботом?`,
     metadata: {
       keyboard: {
         type: 'inline',
@@ -69,6 +69,64 @@ export async function handleMyBotMenu(context) {
             text: '« Back to Bot List',
             callbackData: 'mybots',
             colSpan: 2,
+          },
+        ],
+      },
+    },
+  };
+}
+
+export async function handleEditBotMenu(context) {
+  const { userId, botId } = context;
+  const bot = await getBotById(userId, botId);
+  const username = toCamelCase(bot.username);
+
+  return {
+    text:
+      `Edit @${username} info.\n\n` +
+      `Name: ${bot.name}\n` +
+      `About: 🚫\n` +
+      `Description: 🚫\n` +
+      `Description picture: 🚫 no description picture\n` +
+      `Botpic: 🖼 has a botpic\n` +
+      `Commands: no commands yet\n` +
+      `Privacy Policy: 🚫`,
+    metadata: {
+      keyboard: {
+        type: 'inline',
+        columns: 2,
+        buttons: [
+          {
+            text: 'Edit Name',
+            callbackData: `mybot:edit:name:${bot.id}`,
+          },
+          {
+            text: 'Edit About',
+            callbackData: `mybot:edit:about:${bot.id}`,
+          },
+          {
+            text: 'Edit Description',
+            callbackData: `mybot:edit:description:${bot.id}`,
+          },
+          {
+            text: 'Edit Description Picture',
+            callbackData: `mybot:edit:description_picture:${bot.id}`,
+          },
+          {
+            text: 'Edit Botpic',
+            callbackData: `mybot:edit:botpic:${bot.id}`,
+          },
+          {
+            text: 'Edit Commands',
+            callbackData: `mybot:edit:commands:${bot.id}`,
+          },
+          {
+            text: 'Edit Privacy Policy',
+            callbackData: `mybot:edit:privacy_policy:${bot.id}`,
+          },
+          {
+            text: '« Back to Bot List',
+            callbackData: 'mybots',
           },
         ],
       },

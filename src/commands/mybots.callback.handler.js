@@ -1,4 +1,4 @@
-import { handleMyBotsCommand, handleMyBotMenu } from './mybots.command.js';
+import { handleMyBotsCommand, handleMyBotMenu, handleEditBotMenu } from './mybots.command.js';
 
 export async function handleMyBotsCallback(context) {
   const { userId, callbackData } = context;
@@ -12,6 +12,13 @@ export async function handleMyBotsCallback(context) {
   }
 
   const parts = callbackData.split(':');
+
+  if (parts[0] === 'mybot' && parts[1] === 'edit' && parts.length === 3) {
+    return handleEditBotMenu({
+      userId,
+      botId: parts[2],
+    });
+  }
 
   if (parts[0] === 'mybot' && parts.length === 2) {
     return handleMyBotMenu({

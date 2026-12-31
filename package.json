@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/app.js",
     "init:master-bot": "node scripts/init-master-bot.js",
-    "test": "node --import ./tests/setup-emulator.js --import ./tests/setup-master-bot.js --test"
+    "test": "firebase emulators:exec --only firestore \"node --import ./tests/setup-emulator.js --import ./tests/setup-master-bot.js --test\""
   },
   "dependencies": {
     "dotenv": "^18.0.9",
