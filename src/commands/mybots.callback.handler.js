@@ -18,7 +18,9 @@ export async function handleMyBotsCallback(context) {
 
     await createSession({ botId: context.botId, conversationId: context.conversationId, command: 'setname', step: 'waiting_for_name', data: { botId: targetBotId } });
 
-    return { text: 'OK. Send me the new name for your bot.' };
+    const menu = await handleEditBotMenu({ userId, botId: targetBotId });
+
+    return {  ...menu, text: `${menu.text}\n\nSend me the new name for your bot.` };
   }
 
   if (parts[0] === 'mybot' && parts[1] === 'edit' && parts.length === 3) {
