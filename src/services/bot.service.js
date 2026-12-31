@@ -4,18 +4,7 @@ import { syncBotSearchIndex, deleteBotSearchIndex } from './search-index.service
 import { createHash, randomBytes } from 'node:crypto';
 
 const bots = db.collection('Bots');
-
-const editableFields = [
-  'name',
-  'username',
-  'description',
-  'type',
-  'avatar',
-  'managedBotIds',
-  'platforms',
-  'capabilities',
-  'isActive'
-];
+const editableFields = ['name', 'username', 'description', 'type', 'avatar', 'managedBotIds', 'platforms', 'capabilities', 'isActive'];
 
 function createError(message, code) {
   const error = new Error(message);
@@ -106,10 +95,7 @@ function validateBotUpdates(input) {
 }
 
 function toBot(document) {
-  return {
-    ...document.data(),
-    id: document.id,
-  };
+  return { ...document.data(), id: document.id };
 }
 
 function assertRegularBot(data) {
@@ -122,6 +108,52 @@ export async function getUserBots(uid) {
   const snapshot = await bots.where('ownerId', '==', uid).get();
 
   return snapshot.docs.map(toBot);
+}
+
+export async function getPublicBotByUsername(username) {
+  const normalizedUsername = normalizeUsername(username);
+
+  const usernameDocument = await db.collection('BotUsernames').doc(normalizedUsername).get();
+
+  if (!usernameDocument.exists) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  const { botId } = usernameDocument.data();
+
+  if (typeof botId !== 'string' || !botId) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  const botDocument = await bots.doc(botId).get();
+
+  if (!botDocument.exists) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  const bot = toBot(botDocument);
+
+  if (bot.username !== normalizedUsername || bot.isActive !== true) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  return {
+    id: bot.id,
+    name: bot.name,
+    username: bot.username,
+    description: bot.description,
+    type: bot.type,
+    role: bot.role,
+    avatar: bot.avatar,
+    ownerId: bot.ownerId,
+    createdAt: bot.createdAt,
+    managedBotIds: bot.managedBotIds ?? [],
+    platforms: bot.platforms ?? [],
+    capabilities: bot.capabilities ?? [],
+    isActive: bot.isActive,
+    isVerified: bot.isVerified,
+    usersCount: bot.usersCount ?? 0,
+  };
 }
 
 export async function getBotById(uid, botId) {
@@ -151,23 +183,16 @@ export async function createBot(uid, input) {
     throw createError('Некорректные данные бота.', 'VALIDATION_ERROR');
   }
 
-  if (
-    typeof input.name !== 'string' ||
-    input.name.trim().length < 3 ||
-    input.name.trim().length > 64
-  ) {
+  if (typeof input.name !== 'string' || input.name.trim().length < 3 || input.name.trim().length > 64) {
     throw createError('Название должно содержать от 3 до 64 символов.', 'VALIDATION_ERROR');
   }
 
   const name = input.name.trim();
   const username = normalizeUsername(input.username);
-
   const botRef = bots.doc();
   const usernameRef = db.collection('BotUsernames').doc(username);
-
   const secret = randomBytes(32).toString('hex');
   const token = `chatify_${botRef.id}_${secret}`;
-
   const tokenHash = createHash('sha256').update(token).digest('hex');
 
   const data = {
@@ -218,10 +243,7 @@ export async function createBot(uid, input) {
 
   await syncBotSearchIndex(bot);
 
-  return {
-    ...bot,
-    token,
-  };
+  return { ...bot, token };
 }
 
 export async function addBotUser(uid, botId) {
@@ -247,27 +269,21 @@ export async function addBotUser(uid, botId) {
       return;
     }
 
-    transaction.create(botUserRef, {
-      botId,
-      userId: uid,
-      addedAt: FieldValue.serverTimestamp(),
-    });
-
-    transaction.update(botRef, {
-      usersCount: FieldValue.increment(1),
-    });
+    transaction.create(botUserRef, { botId, userId: uid, addedAt: FieldValue.serverTimestamp() });
+    transaction.update(botRef, { usersCount: FieldValue.increment(1) });
   });
 
   const updatedBot = await botRef.get();
   return toBot(updatedBot);
 }
 
+
 export async function updateBot(uid, botId, input) {
   assertRegularBot(input);
 
   const updates = validateBotUpdates(input);
-  
   const botRef = bots.doc(botId);
+  const usernames = db.collection('BotUsernames');
 
   await db.runTransaction(async (transaction) => {
     const document = await transaction.get(botRef);
@@ -278,8 +294,37 @@ export async function updateBot(uid, botId, input) {
 
     const current = document.data();
 
-    if (current.ownerId !== uid || current.isSystem === true ||current.ownerType === 'system') {
+    if (current.ownerId !== uid || current.isSystem === true || current.ownerType === 'system') {
       throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+    }
+
+    const hasUsernameUpdate = Object.hasOwn(updates, 'username');
+
+    if (hasUsernameUpdate) {
+      const nextUsername = normalizeUsername(updates.username);
+      const currentUsername = current.username;
+
+      updates.username = nextUsername;
+
+      if (nextUsername !== currentUsername) {
+        const newUsernameRef = usernames.doc(nextUsername);
+        const newUsernameDocument = await transaction.get(newUsernameRef);
+
+        if (newUsernameDocument.exists && newUsernameDocument.data().botId !== botId) {
+          throw createError('Это имя пользователя уже занято.', 'USERNAME_TAKEN');
+        }
+
+        if (typeof currentUsername === 'string' && currentUsername) {
+          const oldUsernameRef = usernames.doc(currentUsername);
+          const oldUsernameDocument = await transaction.get(oldUsernameRef);
+
+          if (oldUsernameDocument.exists && oldUsernameDocument.data().botId === botId) {
+            transaction.delete(oldUsernameRef);
+          }
+        }
+
+        transaction.set(newUsernameRef, { botId, createdAt: FieldValue.serverTimestamp() });
+      }
     }
 
     transaction.update(botRef, updates);
@@ -294,6 +339,7 @@ export async function updateBot(uid, botId, input) {
 
 export async function deleteBot(uid, botId) {
   const botRef = bots.doc(botId);
+  const usernames = db.collection('BotUsernames');
 
   await db.runTransaction(async (transaction) => {
     const document = await transaction.get(botRef);
@@ -306,6 +352,18 @@ export async function deleteBot(uid, botId) {
 
     if (data.ownerId !== uid || data.isSystem === true || data.ownerType === 'system') {
       throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+    }
+
+    let usernameDocument = null;
+    let usernameRef = null;
+
+    if (typeof data.username === 'string' && data.username) {
+      usernameRef = usernames.doc(data.username);
+      usernameDocument = await transaction.get(usernameRef);
+    }
+
+    if (usernameDocument?.exists && usernameDocument.data().botId === botId) {
+      transaction.delete(usernameRef);
     }
 
     transaction.delete(botRef);

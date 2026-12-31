@@ -1,33 +1,37 @@
 import { Router } from 'express';
 import { requireAuth } from '../config/middleware/auth.js';
-import {getUserBots, getBotById, createBot, updateBot, deleteBot, addBotUser} from '../services/bot.service.js';
+import {getUserBots, getBotById, getPublicBotByUsername, createBot, updateBot, deleteBot, addBotUser } from '../services/bot.service.js';
 
 const router = Router();
+
+router.get('/username/:username', async (req, res) => {
+  try {
+    const bot = await getPublicBotByUsername(req.params.username);
+
+    return res.json({ status: 'ok', bot });
+  } catch (error) {
+    return handleError(error, res);
+  }
+});
 
 router.use(requireAuth);
 
 function handleError(error, res) {
   if (error.code === 'BOT_NOT_FOUND') {
-    return res.status(404).json({
-      error: 'bot_not_found',
-      message: 'Бот не найден.',
-    });
+    return res.status(404).json({ error: 'bot_not_found', message: 'Бот не найден.' });
   }
 
-  if (error.code === 'VALIDATION_ERROR' || error.code === 'SYSTEM_BOT_FORBIDDEN'
-  ) {
-    return res.status(400).json({
-      error: error.code.toLowerCase(),
-      message: error.message,
-    });
+  if (error.code === 'USERNAME_TAKEN') {
+    return res.status(409).json({ error: 'username_taken', message: error.message });
+  }
+
+  if (error.code === 'VALIDATION_ERROR' || error.code === 'SYSTEM_BOT_FORBIDDEN') {
+    return res.status(400).json({ error: error.code.toLowerCase(), message: error.message });
   }
 
   console.error('Bots API error:', error.message);
 
-  return res.status(500).json({
-    error: 'internal_server_error',
-    message: 'Не удалось выполнить операцию с ботом.',
-  });
+  return res.status(500).json({ error: 'internal_server_error', message: 'Не удалось выполнить операцию с ботом.' });
 }
 
 router.get('/', async (req, res) => {
@@ -80,10 +84,7 @@ router.post('/:botId/add-user', async (req, res) => {
   try {
     const bot = await addBotUser(req.user.uid, req.params.botId);
 
-    return res.json({
-      status: 'ok',
-      bot,
-    });
+    return res.json({ status: 'ok', bot });
   } catch (error) {
     return handleError(error, res);
   }

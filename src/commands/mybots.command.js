@@ -83,7 +83,7 @@ export async function handleEditBotMenu(context) {
 
   return {
     text:
-      `Edit @${username} info.\n\n` +
+      `Edit [@${username}](https://go.chatify.inputstudios.ru/${username}) info.\n\n` +
       `Name: ${bot.name}  \n` +
       `About: 🚫  \n` +
       `Description: 🚫  \n` +
