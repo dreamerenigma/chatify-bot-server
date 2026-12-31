@@ -16,9 +16,7 @@ const masterBot = {
 };
 
 const botsRef = db.collection('Bots');
-
 const duplicates = await botsRef.where('username', '==', 'masterbot').where('isSystem', '==', true).get();
-
 const batch = db.batch();
 
 duplicates.docs.forEach((document) => {
@@ -28,11 +26,6 @@ duplicates.docs.forEach((document) => {
 });
 
 await batch.commit();
-
-await botsRef.doc(MASTER_BOT_ID).set({
-  ...masterBot,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-});
+await botsRef.doc(MASTER_BOT_ID).set({ ...masterBot, createdAt: new Date(), updatedAt: new Date() });
 
 console.log('Test MasterBot initialized.');

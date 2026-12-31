@@ -38,7 +38,7 @@ router.post('/mybots/callback', async (req, res) => {
       return res.status(404).json({ status: 'error', message: 'Диалог не найден.' });
     }
 
-    const result = await handleMyBotsCallback({ userId: uid, callbackData });
+    const result = await handleMyBotsCallback({ userId: uid, botId, conversationId, callbackData });
 
     const updatedMessage = await updateMessageContent({ botId, conversationId, messageId, callbackData, text: result.text, metadata: result.metadata ?? {} });
 

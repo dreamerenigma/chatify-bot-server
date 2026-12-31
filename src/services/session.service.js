@@ -20,10 +20,7 @@ function toSession(document) {
     return null;
   }
 
-  return {
-    ...document.data(),
-    id: document.id,
-  };
+  return { ...document.data(), id: document.id };
 }
 
 export async function getCurrentSession(botId, conversationId) {
@@ -82,10 +79,7 @@ export async function updateSession({botId,conversationId,step, data}) {
     }
 
     const currentData = document.data();
-
-    const updates = {
-      updatedAt: FieldValue.serverTimestamp(),
-    };
+    const updates = { updatedAt: FieldValue.serverTimestamp() };
 
     if (step !== undefined) {
       if (typeof step !== 'string' || !step.trim()) {
@@ -100,10 +94,7 @@ export async function updateSession({botId,conversationId,step, data}) {
         throw new Error('Некорректные данные сессии.');
       }
 
-      updates.data = {
-        ...(currentData.data ?? {}),
-        ...data,
-      };
+      updates.data = { ...(currentData.data ?? {}), ...data };
     }
 
     transaction.update(sessionRef, updates);

@@ -16,11 +16,7 @@ before(async () => {
 
   cleanupRefs.push(botRef);
 
-  await botRef.set({
-    name: 'Conversation Service Test Bot',
-    isActive: true,
-    ownerType: 'test',
-  });
+  await botRef.set({ name: 'Conversation Service Test Bot', isActive: true, ownerType: 'test' });
 
   activeBotId = botRef.id;
 });
@@ -33,7 +29,6 @@ after(async () => {
 
 function createTestConversation() {
   const userId = `test_${randomUUID()}`;
-
   const conversationRef = bots.doc(activeBotId).collection('conversations').doc(userId);
 
   cleanupRefs.push(conversationRef);
@@ -46,7 +41,6 @@ function createTestConversation() {
 
 test('getOrCreateConversation creates a new conversation', async () => {
   const { userId } = createTestConversation();
-
   const conversation = await getOrCreateConversation(activeBotId, userId);
 
   assert.ok(conversation);
@@ -78,13 +72,10 @@ test('getConversation returns an existing conversation', async () => {
 
 test('getOrCreateConversation does not duplicate an existing conversation', async () => {
   const { userId } = createTestConversation();
-
   const firstConversation = await getOrCreateConversation(activeBotId, userId);
-
   const secondConversation = await getOrCreateConversation(activeBotId, userId);
 
   assert.equal(firstConversation.id, secondConversation.id);
-
   assert.ok(firstConversation.createdAt.isEqual(secondConversation.createdAt));
 
   const document = await bots.doc(activeBotId).collection('conversations').doc(userId).get();
@@ -104,11 +95,7 @@ test('getOrCreateConversation throws BOT_INACTIVE for an inactive bot', async ()
 
   cleanupRefs.push(inactiveBotRef);
 
-  await inactiveBotRef.set({
-    name: 'Inactive Test Bot',
-    isActive: false,
-    ownerType: 'test',
-  });
+  await inactiveBotRef.set({ name: 'Inactive Test Bot', isActive: false, ownerType: 'test' });
 
   const userId = `test_${randomUUID()}`;
 
@@ -117,7 +104,6 @@ test('getOrCreateConversation throws BOT_INACTIVE for an inactive bot', async ()
 
 test('getConversation returns null when conversation does not exist', async () => {
   const userId = `test_${randomUUID()}`;
-
   const conversation = await getConversation(activeBotId, userId);
 
   assert.equal(conversation, null);

@@ -1,15 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import test, { before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
 import { db } from '../../src/config/firebase.js';
 import { getOrCreateConversation } from '../../src/services/conversation.service.js';
 import { createMessage, getMessages } from '../../src/services/message.service.js';
 
 const bots = db.collection('Bots');
-
 const USER_MESSAGE = '/newbot';
-
 const BOT_MESSAGE = 'Alright, a new bot. How are we going to call it?';
 
 let botId;
@@ -36,9 +34,7 @@ afterEach(async () => {
   const messages = await conversationRef.collection('messages').get();
   const batch = db.batch();
 
-  messages.docs.forEach((document) => {
-    batch.delete(document.ref);
-  });
+  messages.docs.forEach((document) => { batch.delete(document.ref); });
 
   batch.delete(conversationRef);
 
@@ -54,13 +50,7 @@ after(async () => {
 });
 
 test('createMessage saves a user message with the correct text', async () => {
-  const message = await createMessage({
-    botId,
-    conversationId: userId,
-    senderId: userId,
-    senderType: 'user',
-    text: USER_MESSAGE,
-  });
+  const message = await createMessage({ botId, conversationId: userId, senderId: userId, senderType: 'user', text: USER_MESSAGE });
 
   assert.ok(message.id);
   assert.equal(message.conversationId, userId);
@@ -77,13 +67,7 @@ test('createMessage saves a user message with the correct text', async () => {
 });
 
 test('createMessage saves a bot reply with the correct text', async () => {
-  const message = await createMessage({
-    botId,
-    conversationId: userId,
-    senderId: botId,
-    senderType: 'bot',
-    text: BOT_MESSAGE,
-  });
+  const message = await createMessage({ botId, conversationId: userId, senderId: botId, senderType: 'bot', text: BOT_MESSAGE });
 
   assert.ok(message.id);
   assert.equal(message.conversationId, userId);
@@ -100,33 +84,15 @@ test('createMessage saves a bot reply with the correct text', async () => {
 });
 
 test('getMessages returns the conversation history in the correct order', async () => {
-  await createMessage({
-    botId,
-    conversationId: userId,
-    senderId: userId,
-    senderType: 'user',
-    text: USER_MESSAGE,
-  });
-
-  await createMessage({
-    botId,
-    conversationId: userId,
-    senderId: botId,
-    senderType: 'bot',
-    text: BOT_MESSAGE,
-  });
+  await createMessage({ botId, conversationId: userId, senderId: userId, senderType: 'user', text: USER_MESSAGE});
+  await createMessage({ botId, conversationId: userId, senderId: botId, senderType: 'bot', text: BOT_MESSAGE });
 
   const messages = await getMessages(botId, userId);
 
   assert.equal(messages.length, 2);
 
   assert.deepEqual(messages.map((message) => message.text), [USER_MESSAGE, BOT_MESSAGE]);
-
-  assert.deepEqual(
-    messages.map((message) => message.senderType),
-    ['user', 'bot'],
-  );
-
+  assert.deepEqual(messages.map((message) => message.senderType), ['user', 'bot']);
   assert.deepEqual(messages.map((message) => message.senderId), [userId, botId]);
 
   messages.forEach((message) => {

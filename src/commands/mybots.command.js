@@ -1,10 +1,7 @@
 import { getUserBots, getBotById } from '../services/bot.service.js';
 
 function toCamelCase(username) {
-  return username
-    .split(/[_\-\s]+/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
-    .join('');
+  return username.split(/[_\-\s]+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join('');
 }
 
 export async function handleMyBotsCommand(context) {

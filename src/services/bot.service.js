@@ -277,7 +277,6 @@ export async function addBotUser(uid, botId) {
   return toBot(updatedBot);
 }
 
-
 export async function updateBot(uid, botId, input) {
   assertRegularBot(input);
 

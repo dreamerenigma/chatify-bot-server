@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../../src/config/firebase.js';
 import { handleMyBotsCommand, handleMyBotMenu, handleEditBotMenu } from '../../src/commands/mybots.command.js';
 import { handleMyBotsCallback } from '../../src/commands/mybots.callback.handler.js';
+import { getCurrentSession, deleteSession } from '../../src/services/session.service.js';
 
 const fixtures = [];
 
@@ -47,9 +48,8 @@ test('handleMyBotsCommand returns only regular bots belonging to the user', asyn
   const buttons = result.metadata.keyboard.buttons;
 
   assert.equal(buttons.length, 2);
-
+  
   assert.deepEqual(buttons.map((button) => button.text).sort(), ['@news_bot', '@weather_bot'].sort());
-
   assert.deepEqual(buttons.map((button) => button.callbackData).sort(),buttons.map((button) => `mybot:${button.callbackData.split(':')[1]}`).sort());
 });
 
@@ -132,4 +132,26 @@ test('handleMyBotsCallback opens bot editing menu', async () => {
   const result = await handleMyBotsCallback({ userId, callbackData: `mybot:edit:${botId}` });
 
   assert.match(result.text, /^Edit @PhotoCherryBot info\./);
+});
+
+test('handleMyBotsCallback starts bot name editing session', async () => {
+  const userId = `user-${randomUUID()}`;
+  const botId = await createBotFixture({ name: 'Photo Cherry Bot', username: 'photo_cherry_bot', ownerId: userId });
+  const masterBotId = `master-${randomUUID()}`;
+  const conversationId = userId;
+
+  try {
+    const result = await handleMyBotsCallback({ userId, botId: masterBotId, conversationId, callbackData: `mybot:edit:name:${botId}` });
+
+    assert.equal(result.text, 'OK. Send me the new name for your bot.');
+
+    const session = await getCurrentSession(masterBotId, conversationId);
+
+    assert.ok(session);
+    assert.equal(session.command, 'setname');
+    assert.equal(session.step, 'waiting_for_name');
+    assert.deepEqual(session.data, { botId });
+  } finally {
+    await deleteSession(masterBotId, conversationId);
+  }
 });

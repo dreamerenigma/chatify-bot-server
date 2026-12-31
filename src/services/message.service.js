@@ -167,10 +167,7 @@ export async function updateMessageContent({botId, conversationId, messageId, ca
   const messageRef = conversationRef.collection('messages').doc(messageId);
 
   await db.runTransaction(async (transaction) => {
-    const [conversationDocument, messageDocument] = await Promise.all([
-      transaction.get(conversationRef),
-      transaction.get(messageRef),
-    ]);
+    const [conversationDocument, messageDocument] = await Promise.all([transaction.get(conversationRef), transaction.get(messageRef)]);
 
     if (!conversationDocument.exists) {
       const error = new Error('Диалог не найден.');
