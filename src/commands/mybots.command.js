@@ -35,7 +35,7 @@ export async function handleMyBotMenu(context) {
   const username = toCamelCase(bot.username);
 
   return {
-    text: `Держите: ${bot.name}\n[@${username}](https://c.ru/${username}).\nЧто бы вы хотели сделать со своим ботом?`,
+    text: `Держите: ${bot.name}\n[@${username}](https://go.chatify.inputstudios.ru/${username}).\nЧто бы вы хотели сделать со своим ботом?`,
     metadata: {
       keyboard: {
         type: 'inline',
@@ -84,12 +84,12 @@ export async function handleEditBotMenu(context) {
   return {
     text:
       `Edit @${username} info.\n\n` +
-      `Name: ${bot.name}\n` +
-      `About: 🚫\n` +
-      `Description: 🚫\n` +
-      `Description picture: 🚫 no description picture\n` +
-      `Botpic: 🖼 has a botpic\n` +
-      `Commands: no commands yet\n` +
+      `Name: ${bot.name}  \n` +
+      `About: 🚫  \n` +
+      `Description: 🚫  \n` +
+      `Description picture: 🚫 no description picture  \n` +
+      `Botpic: 🖼 has a botpic  \n` +
+      `Commands: no commands yet  \n` +
       `Privacy Policy: 🚫`,
     metadata: {
       keyboard: {
