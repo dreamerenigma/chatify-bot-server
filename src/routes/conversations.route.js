@@ -212,39 +212,15 @@ router.post('/:botId/messages', async (req, res) => {
 
     const bot = await checkBotAccess(uid, botId);
     const conversation = await getOrCreateConversation(botId, uid);
-
-    const message = await createMessage({
-      botId,
-      conversationId: conversation.id,
-      senderId: uid,
-      senderType: 'user',
-      text,
-      type: 'text',
-    });
+    const message = await createMessage({ botId, conversationId: conversation.id, senderId: uid, senderType: 'user', text, type: 'text' });
 
     let botMessage = null;
 
     if (bot.isSystem === true && bot.role === 'orchestrator') {
-      await updateMessageStatus({
-        botId,
-        conversationId: conversation.id,
-        messageId: message.id,
-        status: 'delivered',
-      });
+      await updateMessageStatus({ botId, conversationId: conversation.id, messageId: message.id, status: 'delivered' });
+      await updateMessageStatus({ botId, conversationId: conversation.id, messageId: message.id, status: 'read' });
 
-      await updateMessageStatus({
-        botId,
-        conversationId: conversation.id,
-        messageId: message.id,
-        status: 'read',
-      });
-
-      const result = await handleCommand({
-        botId,
-        conversationId: conversation.id,
-        userId: uid,
-        text,
-      });
+      const result = await handleCommand({ botId, conversationId: conversation.id, userId: uid, text });
 
       if (result.handled && result.response?.text) {
         botMessage = await createMessage({

@@ -39,7 +39,7 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
 
     return {
       handled: true,
-      response: { text: 'Привет! 👋 Добро пожаловать в Chatify.\n\nИспользуйте /newbot, чтобы создать своего первого бота, или /mybots, чтобы посмотреть существующих.' },
+      response: null,
     };
   }
 
