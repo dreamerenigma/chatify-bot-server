@@ -35,7 +35,7 @@ export async function handleMyBotMenu(context) {
   const username = toCamelCase(bot.username);
 
   return {
-    text: `Держите: ${bot.name}\n@${username}.\nЧто бы вы хотели сделать со своим ботом?`,
+    text: `Держите: ${bot.name}\n[@${username}](https://c.ru/${username}).\nЧто бы вы хотели сделать со своим ботом?`,
     metadata: {
       keyboard: {
         type: 'inline',
