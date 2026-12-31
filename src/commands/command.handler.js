@@ -32,6 +32,17 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
   const commandName = parseCommand(text);
   const session = await getCurrentSession(botId, conversationId);
 
+  if (commandName === 'start') {
+    if (session) {
+      await deleteSession(botId, conversationId);
+    }
+
+    return {
+      handled: true,
+      response: { text: 'Привет! 👋 Добро пожаловать в Chatify.\n\nИспользуйте /newbot, чтобы создать своего первого бота, или /mybots, чтобы посмотреть существующих.' },
+    };
+  }
+
   if (commandName === 'cancel') {
     const command = getCommand('cancel');
 
@@ -44,13 +55,7 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
 
     return {
       handled: true,
-      response: await command.handler({
-        botId,
-        conversationId,
-        userId,
-        text: text.trim(),
-        session,
-      }),
+      response: await command.handler({ botId, conversationId, userId, text: text.trim(), session }),
     };
   }
 
@@ -60,9 +65,7 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
     if (!command) {
       return {
         handled: true,
-        response: {
-          text: `Команда /${commandName} не найдена.\n\nИспользуйте /newbot, чтобы создать нового бота.`,
-        },
+        response: { text: `Команда /${commandName} не найдена.\n\nИспользуйте /newbot, чтобы создать нового бота.` },
       };
     }
 
@@ -72,13 +75,7 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
 
     return {
       handled: true,
-      response: await command.handler({
-        botId,
-        conversationId,
-        userId,
-        text: text.trim(),
-        session: null,
-      }),
+      response: await command.handler({ botId, conversationId, userId, text: text.trim(), session: null }),
     };
   }
 
@@ -94,13 +91,7 @@ export async function handleCommand({ botId, conversationId, userId, text }) {
 
     return {
       handled: true,
-      response: await command.handler({
-        botId,
-        conversationId,
-        userId,
-        text: text.trim(),
-        session,
-      }),
+      response: await command.handler({ botId, conversationId, userId, text: text.trim(), session }),
     };
   }
 
