@@ -20,10 +20,7 @@ function toMessage(document) {
     return null;
   }
 
-  return {
-    ...document.data(),
-    id: document.id,
-  };
+  return { ...document.data(), id: document.id };
 }
 
 export async function createMessage({botId, conversationId, senderId, senderType, text, type = 'text', metadata}) {
@@ -70,12 +67,7 @@ export async function createMessage({botId, conversationId, senderId, senderType
     }
 
     transaction.create(messageRef, messageData);
-
-    transaction.update(conversationRef, {
-      lastMessage: text.trim(),
-      lastMessageAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    transaction.update(conversationRef, { lastMessage: text.trim(), lastMessageAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   });
 
   const document = await messageRef.get();
@@ -100,13 +92,7 @@ export async function getMessages(botId, conversationId, limit = 50) {
 }
 
 export async function updateMessageStatus({ botId, conversationId, messageId, status}) {
-  const allowedStatuses = [
-    'sending',
-    'sent',
-    'delivered',
-    'read',
-    'failed',
-  ];
+  const allowedStatuses = [ 'sending', 'sent', 'delivered', 'read', 'failed'];
 
   if (!allowedStatuses.includes(status)) {
     throw new Error('Некорректный статус сообщения.');
@@ -114,11 +100,7 @@ export async function updateMessageStatus({ botId, conversationId, messageId, st
 
   const conversationRef = getConversationRef(botId, conversationId);
   const messageRef = conversationRef.collection('messages').doc(messageId);
-
-  const updateData = {
-    status,
-    updatedAt: FieldValue.serverTimestamp(),
-  };
+  const updateData = {  status, updatedAt: FieldValue.serverTimestamp() };
 
   if (status === 'delivered') {
     updateData.deliveredAt = FieldValue.serverTimestamp();
@@ -140,10 +122,7 @@ export async function updateMessageStatus({ botId, conversationId, messageId, st
     transaction.update(messageRef, updateData);
   });
 
-  return {
-    id: messageId,
-    status,
-  };
+  return { id: messageId, status };
 }
 
 export async function updateMessageContent({botId, conversationId, messageId, callbackData, text, metadata}) {
@@ -191,9 +170,7 @@ export async function updateMessageContent({botId, conversationId, messageId, ca
 
     const buttons = currentMessage.metadata?.keyboard?.buttons ?? [];
 
-    const callbackExists = buttons.some(
-      (button) => button.callbackData === callbackData
-    );
+    const callbackExists = buttons.some((button) => button.callbackData === callbackData);
 
     if (!callbackExists) {
       const error = new Error('Недействительный callback.');
@@ -201,23 +178,64 @@ export async function updateMessageContent({botId, conversationId, messageId, ca
       throw error;
     }
 
-    transaction.update(messageRef, {
-      text: text.trim(),
-      metadata: metadata ?? {},
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    transaction.update(messageRef, { text: text.trim(), metadata: metadata ?? {}, updatedAt: FieldValue.serverTimestamp() });
 
     const conversation = conversationDocument.data();
 
     if (conversation.lastMessage === currentMessage.text) {
-      transaction.update(conversationRef, {
-        lastMessage: text.trim(),
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      transaction.update(conversationRef, { lastMessage: text.trim(), updatedAt: FieldValue.serverTimestamp() });
     }
   });
 
   const updatedDocument = await messageRef.get();
 
   return toMessage(updatedDocument);
+}
+
+export async function validateMessageCallback({ botId, conversationId, messageId, callbackData }) {
+  if (typeof messageId !== 'string' || !messageId.trim()) {
+    throw new Error('Не указан идентификатор сообщения.');
+  }
+
+  if (typeof callbackData !== 'string' || !callbackData.trim()) {
+    throw new Error('Не указан callbackData.');
+  }
+
+  const conversationRef = getConversationRef(botId, conversationId);
+  const messageRef = conversationRef.collection('messages').doc(messageId);
+  const [conversationDocument, messageDocument] = await Promise.all([conversationRef.get(), messageRef.get()]);
+
+  if (!conversationDocument.exists) {
+    const error = new Error('Диалог не найден.');
+    error.code = 'CONVERSATION_NOT_FOUND';
+    throw error;
+  }
+
+  if (!messageDocument.exists) {
+    const error = new Error('Сообщение не найдено.');
+    error.code = 'MESSAGE_NOT_FOUND';
+    throw error;
+  }
+
+  const message = messageDocument.data();
+
+  if (message.senderType !== 'bot' || message.senderId !== botId) {
+    const error = new Error('Нельзя использовать кнопки этого сообщения.');
+    error.code = 'MESSAGE_UPDATE_FORBIDDEN';
+    throw error;
+  }
+
+  const buttons = message.metadata?.keyboard?.buttons ?? [];
+
+  const callbackExists = buttons.some(
+    (button) => button.callbackData === callbackData
+  );
+
+  if (!callbackExists) {
+    const error = new Error('Недействительный callback.');
+    error.code = 'INVALID_CALLBACK';
+    throw error;
+  }
+
+  return true;
 }

@@ -4,7 +4,7 @@ import { requireAuth } from '../config/middleware/auth.js';
 import { handleCommand } from '../commands/command.handler.js';
 import { getMasterBot } from '../services/master-bot.service.js';
 import { getOrCreateConversation } from '../services/conversation.service.js';
-import { createMessage, getMessages, updateMessageStatus, updateMessageContent } from '../services/message.service.js';
+import { createMessage, getMessages, updateMessageStatus, updateMessageContent, validateMessageCallback } from '../services/message.service.js';
 import { getConversation } from '../services/conversation.service.js';
 import { handleMyBotsCallback } from '../commands/mybots.callback.handler.js';
 
@@ -38,7 +38,19 @@ router.post('/mybots/callback', async (req, res) => {
       return res.status(404).json({ status: 'error', message: 'Диалог не найден.' });
     }
 
+    const isNameEditCallback = /^mybot:edit:name:[^:]+$/.test(callbackData);
+
+    if (isNameEditCallback) {
+      await validateMessageCallback({ botId, conversationId, messageId, callbackData });
+    }
+
     const result = await handleMyBotsCallback({ userId: uid, botId, conversationId, callbackData });
+
+    if (isNameEditCallback) {
+      const message = await createMessage({ botId, conversationId, senderId: botId, senderType: 'bot', text: result.text, metadata: result.metadata ?? {} });
+
+      return res.json({ status: 'ok', message });
+    }
 
     const updatedMessage = await updateMessageContent({ botId, conversationId, messageId, callbackData, text: result.text, metadata: result.metadata ?? {} });
 
