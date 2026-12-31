@@ -3,18 +3,9 @@ import { handleCancelCommand } from './cancel.command.js';
 import { handleMyBotsCommand } from './mybots.command.js';
 
 const commands = new Map([
-  [
-    'newbot',
-    { name: 'newbot', description: 'Создать нового бота', handler: handleNewBotCommand },
-  ],
-  [
-    'cancel',
-    { name: 'cancel', description: 'Отменить текущее действие', handler: handleCancelCommand },
-  ],
-  [
-    'mybots',
-    { name: 'mybots', description: 'Мои боты', handler: handleMyBotsCommand },
-  ],
+  ['newbot', { name: 'newbot', description: 'Создать нового бота', handler: handleNewBotCommand }],
+  ['cancel', { name: 'cancel', description: 'Отменить текущее действие', handler: handleCancelCommand }],
+  ['mybots', { name: 'mybots', description: 'Мои боты', handler: handleMyBotsCommand }],
 ]);
 
 export function getCommand(commandName) {
@@ -26,10 +17,7 @@ export function getCommand(commandName) {
 }
 
 export function getCommands() {
-  return Array.from(commands.values()).map(({ name, description }) => ({
-    name,
-    description,
-  }));
+  return Array.from(commands.values()).map(({ name, description }) => ({ name, description }));
 }
 
 export function hasCommand(commandName) {

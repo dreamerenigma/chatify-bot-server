@@ -42,7 +42,6 @@ function createContext(overrides = {}) {
 
 async function startCreation() {
   const result = await handleNewBotCommand(createContext({ text: '/newbot' }));
-
   const session = await getCurrentSession(TEST_BOT_ID, TEST_CONVERSATION_ID);
 
   return { result, session };
@@ -50,14 +49,7 @@ async function startCreation() {
 
 async function enterBotName(name) {
   const { session: initialSession } = await startCreation();
-
-  const result = await handleNewBotCommand(
-    createContext({
-      text: name,
-      session: initialSession,
-    })
-  );
-
+  const result = await handleNewBotCommand(createContext({ text: name, session: initialSession }));
   const session = await getCurrentSession(TEST_BOT_ID, TEST_CONVERSATION_ID);
 
   return {
@@ -96,13 +88,7 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
 
   it('should reject a name shorter than 3 characters', async () => {
     const { session } = await startCreation();
-
-    const result = await handleNewBotCommand(
-      createContext({
-        text: 'AB',
-        session,
-      })
-    );
+    const result = await handleNewBotCommand(createContext({ text: 'AB', session }));
 
     assert.match(result.text, /от 3 до 64 символов/);
 
@@ -114,13 +100,7 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
 
   it('should reject a name longer than 64 characters', async () => {
     const { session } = await startCreation();
-
-    const result = await handleNewBotCommand(
-      createContext({
-        text: 'A'.repeat(65),
-        session,
-      })
-    );
+    const result = await handleNewBotCommand(createContext({ text: 'A'.repeat(65), session }));
 
     assert.match(result.text, /от 3 до 64 символов/);
 
@@ -143,13 +123,7 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
 
   it('should reject an invalid username and preserve the session', async () => {
     const { session } = await enterBotName('Weather Bot');
-
-    const result = await handleNewBotCommand(
-      createContext({
-        text: '123invalidbot',
-        session,
-      })
-    );
+    const result = await handleNewBotCommand(createContext({ text: '123invalidbot', session }));
 
     assert.match(result.text, /Некорректный username/);
 
@@ -164,18 +138,10 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
   });
 
   it('should preserve the session when username is already taken', async () => {
-    await db.collection('BotUsernames').doc('takenbot').set({
-      botId: 'existing-test-bot',
-    });
+    await db.collection('BotUsernames').doc('takenbot').set({ botId: 'existing-test-bot' });
 
     const { session } = await enterBotName('Weather Bot');
-
-    const result = await handleNewBotCommand(
-      createContext({
-        text: 'takenbot',
-        session,
-      })
-    );
+    const result = await handleNewBotCommand(createContext({ text: 'takenbot', session }));
 
     assert.match(result.text, /username уже занят/i);
 
@@ -192,13 +158,8 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
 
   it('should create a bot, return its token and delete the session', async () => {
     const { session: initialSession } = await enterBotName('Weather Assistant');
-    
-    const result = await handleNewBotCommand(
-      createContext({
-        text: 'weatherbot',
-        session: initialSession,
-      })
-    );
+  
+    const result = await handleNewBotCommand(createContext({ text: 'weatherbot', session: initialSession }));
 
     assert.match(result.text, /Готово!/);
     assert.ok(result.text.includes('https://chatify.ru/weatherbot'), 'Response should contain the bot URL');
@@ -247,18 +208,8 @@ describe('handleNewBotCommand', { concurrency: false }, () => {
 
   it('should handle an unknown session step', async () => {
     const { session } = await startCreation();
-
-    const invalidSession = {
-      ...session,
-      step: 'unknown_step',
-    };
-
-    const result = await handleNewBotCommand(
-      createContext({
-        text: 'anything',
-        session: invalidSession,
-      })
-    );
+    const invalidSession = { ...session, step: 'unknown_step' };
+    const result = await handleNewBotCommand(createContext({ text: 'anything', session: invalidSession }));
 
     assert.match(result.text, /неизвестном состоянии/);
     assert.ok(result.text.includes('/cancel'), 'Response should mention /cancel');

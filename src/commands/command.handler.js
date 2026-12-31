@@ -1,5 +1,5 @@
 import { getCommand } from './command.registry.js';
-import { getCurrentSession } from '../services/session.service.js';
+import { getCurrentSession, deleteSession } from '../services/session.service.js';
 
 const COMMAND_PREFIX = '/';
 
@@ -15,7 +15,6 @@ function parseCommand(text) {
   }
 
   const [rawCommand] = trimmedText.split(/\s+/);
-
   const commandName = rawCommand.slice(COMMAND_PREFIX.length).split('@')[0].toLowerCase();
 
   if (!/^[a-z0-9_]+$/.test(commandName)) {
@@ -25,7 +24,7 @@ function parseCommand(text) {
   return commandName;
 }
 
-export async function handleCommand({botId, conversationId, userId, text}) {
+export async function handleCommand({ botId, conversationId, userId, text }) {
   if (typeof botId !== 'string' || typeof conversationId !== 'string' || typeof userId !== 'string' || typeof text !== 'string' || !text.trim()) {
     return { handled: false };
   }
@@ -39,9 +38,7 @@ export async function handleCommand({botId, conversationId, userId, text}) {
     if (!command) {
       return {
         handled: true,
-        response: {
-          text: 'Команда /cancel временно недоступна.',
-        },
+        response: { text: 'Команда /cancel временно недоступна.' },
       };
     }
 
@@ -53,6 +50,34 @@ export async function handleCommand({botId, conversationId, userId, text}) {
         userId,
         text: text.trim(),
         session,
+      }),
+    };
+  }
+
+  if (commandName) {
+    const command = getCommand(commandName);
+
+    if (!command) {
+      return {
+        handled: true,
+        response: {
+          text: `Команда /${commandName} не найдена.\n\nИспользуйте /newbot, чтобы создать нового бота.`,
+        },
+      };
+    }
+
+    if (session) {
+      await deleteSession(botId, conversationId);
+    }
+
+    return {
+      handled: true,
+      response: await command.handler({
+        botId,
+        conversationId,
+        userId,
+        text: text.trim(),
+        session: null,
       }),
     };
   }
@@ -63,11 +88,7 @@ export async function handleCommand({botId, conversationId, userId, text}) {
     if (!command) {
       return {
         handled: true,
-        response: {
-          text:
-            'Активный сценарий больше не поддерживается. ' +
-            'Используйте /cancel, чтобы завершить его.',
-        },
+        response: { text: 'Активный сценарий больше не поддерживается. Используйте /cancel, чтобы завершить его.' },
       };
     }
 
@@ -83,31 +104,5 @@ export async function handleCommand({botId, conversationId, userId, text}) {
     };
   }
 
-  if (!commandName) {
-    return { handled: false };
-  }
-
-  const command = getCommand(commandName);
-
-  if (!command) {
-    return {
-      handled: true,
-      response: {
-        text:
-          `Команда /${commandName} не найдена.\n\n` +
-          'Используйте /newbot, чтобы создать нового бота.',
-      },
-    };
-  }
-
-  return {
-    handled: true,
-    response: await command.handler({
-      botId,
-      conversationId,
-      userId,
-      text: text.trim(),
-      session: null,
-    }),
-  };
+  return { handled: false };
 }

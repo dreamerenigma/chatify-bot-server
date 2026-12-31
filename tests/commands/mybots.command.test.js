@@ -10,14 +10,7 @@ async function createBotFixture({name, username, ownerId, ownerType = 'user', is
   const botId = `test-${randomUUID()}`;
   const botRef = db.collection('Bots').doc(botId);
 
-  await botRef.set({
-    id: botId,
-    name,
-    username,
-    ownerId,
-    ownerType,
-    isSystem,
-  });
+  await botRef.set({ id: botId, name, username, ownerId, ownerType, isSystem });
 
   fixtures.push(botRef);
 
@@ -31,9 +24,7 @@ afterEach(async () => {
 });
 
 test('handleMyBotsCommand returns an empty-state message when user has no bots', async () => {
-  const result = await handleMyBotsCommand({
-    userId: `user-${randomUUID()}`,
-  });
+  const result = await handleMyBotsCommand({ userId: `user-${randomUUID()}` });
 
   assert.match(result.text, /пока нет созданных ботов/i);
   assert.match(result.text, /\/newbot/);
@@ -43,31 +34,10 @@ test('handleMyBotsCommand returns only regular bots belonging to the user', asyn
   const userId = `user-${randomUUID()}`;
   const anotherUserId = `user-${randomUUID()}`;
 
-  await createBotFixture({
-    name: 'Weather Bot',
-    username: 'weather_bot',
-    ownerId: userId,
-  });
-
-  await createBotFixture({
-    name: 'News Bot',
-    username: 'news_bot',
-    ownerId: userId,
-  });
-
-  await createBotFixture({
-    name: 'Another User Bot',
-    username: 'another_user_bot',
-    ownerId: anotherUserId,
-  });
-
-  await createBotFixture({
-    name: 'MasterBot',
-    username: 'masterbot',
-    ownerId: 'system',
-    ownerType: 'system',
-    isSystem: true,
-  });
+  await createBotFixture({ name: 'Weather Bot', username: 'weather_bot', ownerId: userId });
+  await createBotFixture({ name: 'News Bot', username: 'news_bot', ownerId: userId });
+  await createBotFixture({ name: 'Another User Bot', username: 'another_user_bot', ownerId: anotherUserId });
+  await createBotFixture({ name: 'MasterBot', username: 'masterbot', ownerId: 'system', ownerType: 'system', isSystem: true });
 
   const result = await handleMyBotsCommand({ userId });
 
@@ -79,27 +49,15 @@ test('handleMyBotsCommand returns only regular bots belonging to the user', asyn
 
   assert.deepEqual(buttons.map((button) => button.text).sort(), ['@news_bot', '@weather_bot'].sort());
 
-  assert.deepEqual(
-    buttons.map((button) => button.callbackData).sort(),
-    buttons.map((button) => `mybot:${button.callbackData.split(':')[1]}`).sort()
-  );
+  assert.deepEqual(buttons.map((button) => button.callbackData).sort(),buttons.map((button) => `mybot:${button.callbackData.split(':')[1]}`).sort());
 });
 
 test('handleMyBotMenu returns selected bot menu', async () => {
   const userId = `user-${randomUUID()}`;
+  const botId = await createBotFixture({ name: 'Photo Cherry Bot', username: 'photo_cherry_bot', ownerId: userId });
+  const result = await handleMyBotMenu({ userId, botId });
 
-  const botId = await createBotFixture({
-    name: 'Photo Cherry Bot',
-    username: 'photo_cherry_bot',
-    ownerId: userId,
-  });
-
-  const result = await handleMyBotMenu({
-    userId,
-    botId,
-  });
-
-  assert.equal(result.text, 'Photo Cherry Bot\n@PhotoCherryBot');
+  assert.equal(result.text, 'Вот: Photo Cherry Bot\n@PhotoCherryBot.\nЧто бы вы хотели сделать со своим ботом?');
 
   const buttons = result.metadata.keyboard.buttons;
 
@@ -124,18 +82,7 @@ test('handleMyBotMenu returns selected bot menu', async () => {
 test('handleMyBotMenu does not allow access to another user bot', async () => {
   const ownerId = `user-${randomUUID()}`;
   const anotherUserId = `user-${randomUUID()}`;
+  const botId = await createBotFixture({ name: 'Private Bot', username: 'private_bot', ownerId });
 
-  const botId = await createBotFixture({
-    name: 'Private Bot',
-    username: 'private_bot',
-    ownerId,
-  });
-
-  await assert.rejects(
-    () => handleMyBotMenu({
-      userId: anotherUserId,
-      botId,
-    }),
-    (error) => error.code === 'BOT_NOT_FOUND'
-  );
+  await assert.rejects(() => handleMyBotMenu({ userId: anotherUserId, botId }), (error) => error.code === 'BOT_NOT_FOUND');
 });

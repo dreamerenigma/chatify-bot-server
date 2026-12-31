@@ -1,3 +1,5 @@
+process.env.NODE_ENV = 'test';
+
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   throw new Error('Tests must run with Firestore Emulator. ' + 'Set FIRESTORE_EMULATOR_HOST before starting tests.');
 }

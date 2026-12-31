@@ -9,3 +9,8 @@ chatify-6fdfb-firebase-adminsdk-pwlcz-3f90e6672e*.json
 
 npm-debug.log*
 .DS_Store
+
+.firebase/
+
+# Firebase Emulator
+firestore-debug.log

@@ -67,8 +67,10 @@ afterEach(async () => {
   await batch.commit();
 });
 
-after(() => {
+after(async () => {
   mock.restoreAll();
+
+  await db.terminate();
 });
 
 test('POST /conversations/:botId/messages saves user message and creates bot reply', async () => {

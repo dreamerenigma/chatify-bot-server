@@ -19,11 +19,7 @@ let conversationRef;
 before(async () => {
   botId = `test-message-bot-${randomUUID()}`;
 
-  await bots.doc(botId).set({
-    name: 'Message Test Bot',
-    username: `MessageTestBot_${randomUUID().replaceAll('-', '')}`,
-    isActive: true,
-  });
+  await bots.doc(botId).set({ name: 'Message Test Bot', username: `MessageTestBot_${randomUUID().replaceAll('-', '')}`, isActive: true });
 });
 
 beforeEach(async () => {
@@ -38,7 +34,6 @@ afterEach(async () => {
   if (!conversationRef) return;
 
   const messages = await conversationRef.collection('messages').get();
-
   const batch = db.batch();
 
   messages.docs.forEach((document) => {
