@@ -156,6 +156,39 @@ export async function getPublicBotByUsername(username) {
   };
 }
 
+export async function regenerateBotToken(uid, botId) {
+  if (typeof uid !== 'string' || !uid.trim()) {
+    throw createError('Не передан идентификатор пользователя.', 'INVALID_USER_ID');
+  }
+
+  if (typeof botId !== 'string' || !botId.trim()) {
+    throw createError('Не передан идентификатор бота.', 'INVALID_BOT_ID');
+  }
+
+  const botRef = bots.doc(botId);
+  const secret = randomBytes(32).toString('hex');
+  const token = `chatify_${botId}_${secret}`;
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(botRef);
+
+    if (!snapshot.exists) {
+      throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+    }
+
+    const bot = snapshot.data();
+
+    if (bot.ownerId !== uid || bot.isSystem === true || bot.ownerType === 'system') {
+      throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+    }
+
+    transaction.update(botRef, { tokenHash, updatedAt: FieldValue.serverTimestamp() });
+  });
+
+  return { token };
+}
+
 export async function getBotById(uid, botId) {
   const document = await bots.doc(botId).get();
 

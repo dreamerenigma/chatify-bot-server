@@ -1,4 +1,4 @@
-import { getUserBots, getBotById } from '../services/bot.service.js';
+import { getUserBots, getBotById, regenerateBotToken } from '../services/bot.service.js';
 
 function toCamelCase(username) {
   return username.split(/[_\-\s]+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join('');
@@ -124,6 +124,133 @@ export async function handleEditBotMenu(context) {
           {
             text: '« Back to Bot List',
             callbackData: 'mybots',
+          },
+        ],
+      },
+    },
+  };
+}
+
+export async function handleBotSettingsMenu(context) {
+  const { userId, botId } = context;
+
+  const bot = await getBotById(userId, botId);
+
+  return {
+    text: `Bot Settings: ${bot.name}`,
+    metadata: {
+      keyboard: {
+        type: 'inline',
+        columns: 2,
+        buttons: [
+          {
+            text: 'Inline Mode',
+            callbackData: `mybot:settings:inline:${bot.id}`,
+            colSpan: 2,
+          },
+          {
+            text: 'Secretary Mode',
+            callbackData: `mybot:settings:secretary:${bot.id}`,
+            colSpan: 2,
+          },
+          {
+            text: 'Allow Groups?',
+            callbackData: `mybot:settings:groups:${bot.id}`,
+          },
+          {
+            text: 'Group Privacy',
+            callbackData: `mybot:settings:group_privacy:${bot.id}`,
+          },
+          {
+            text: 'Group Admin Rights',
+            callbackData: `mybot:settings:group_admins:${bot.id}`,
+          },
+          {
+            text: 'Channel Admin Rights',
+            callbackData: `mybot:settings:channel_admins:${bot.id}`,
+          },
+          {
+            text: 'Payments',
+            callbackData: `mybot:settings:payments:${bot.id}`,
+          },
+          {
+            text: 'Domain',
+            callbackData: `mybot:settings:domain:${bot.id}`,
+          },
+          {
+            text: 'Menu Button',
+            callbackData: `mybot:settings:menu_button:${bot.id}`,
+            colSpan: 2,
+          },
+          {
+            text: 'Configure Mini App',
+            callbackData: `mybot:settings:mini_app:${bot.id}`,
+            colSpan: 2,
+          },
+          {
+            text: 'Paid Broadcast',
+            callbackData: `mybot:settings:paid_broadcast:${bot.id}`,
+            colSpan: 2,
+          },
+          {
+            text: '« Back to Bot',
+            callbackData: `mybot:edit:${bot.id}`,
+            colSpan: 2,
+          },
+        ],
+      },
+    },
+  };
+}
+
+export async function handleBotTokenMenu(context) {
+  const { userId, botId, regenerate = false } = context;
+  const bot = await getBotById(userId, botId);
+  const username = toCamelCase(bot.username);
+
+  if (!regenerate) {
+    return {
+      text: `The current API token cannot be displayed again.\n\n` + `If you have lost your token, you can revoke it and generate a new one.`,
+      metadata: {
+        keyboard: {
+          type: 'inline',
+          columns: 1,
+          buttons: [
+            {
+              text: 'Revoke current token',
+              callbackData: `mybot:token:revoke:${bot.id}`,
+            },
+            {
+              text: '« Back to Bot',
+              callbackData: `mybot:${bot.id}`,
+            },
+          ],
+        },
+      },
+    };
+  }
+
+  const { token } = await regenerateBotToken(userId, botId);
+
+  return {
+    text:
+      `Here is the new token for bot ${bot.name}\n` +
+      `[@${username}](https://go.chatify.inputstudios.ru/${username}):\n\n` +
+      `${token}\n\n` +
+      `⚠️ **WARNING**: Anyone can use this token to control your bot. ` +
+      `**Your account** will be held responsible if the bot violates the Terms of Service.`,
+    metadata: {
+      keyboard: {
+        type: 'inline',
+        columns: 1,
+        buttons: [
+          {
+            text: 'Revoke current token',
+            callbackData: `mybot:token:revoke:${bot.id}`,
+          },
+          {
+            text: '« Back to Bot',
+            callbackData: `mybot:${bot.id}`,
           },
         ],
       },
