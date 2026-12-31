@@ -1,4 +1,4 @@
-import { getUserBots, getBotById, regenerateBotToken } from '../services/bot.service.js';
+import { getUserBots, getBotById, getBotToken, regenerateBotToken } from '../services/bot.service.js';
 
 function toCamelCase(username) {
   return username.split(/[_\-\s]+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join('');
@@ -133,11 +133,10 @@ export async function handleEditBotMenu(context) {
 
 export async function handleBotSettingsMenu(context) {
   const { userId, botId } = context;
-
   const bot = await getBotById(userId, botId);
 
   return {
-    text: `Bot Settings: ${bot.name}`,
+    text: `Settings for [@${username}](https://go.chatify.inputstudios.ru/${username}).`,
     metadata: {
       keyboard: {
         type: 'inline',
@@ -207,34 +206,32 @@ export async function handleBotTokenMenu(context) {
   const { userId, botId, regenerate = false } = context;
   const bot = await getBotById(userId, botId);
   const username = toCamelCase(bot.username);
+  const backButton = { text: '« Back to Bot', callbackData: `mybot:${bot.id}` };
 
-  if (!regenerate) {
+  if (regenerate) {
+    const { token } = await regenerateBotToken(userId, botId);
+
     return {
-      text: `The current API token cannot be displayed again.\n\n` + `If you have lost your token, you can revoke it and generate a new one.`,
+      text:
+        `Token for the bot ${bot.name}\n` +
+        `[@${username}](https://go.chatify.inputstudios.ru/${username}):\n\n` +
+        `has been revoked. New token is:\n\n` +
+        `${token}`,
       metadata: {
         keyboard: {
           type: 'inline',
           columns: 1,
-          buttons: [
-            {
-              text: 'Revoke current token',
-              callbackData: `mybot:token:revoke:${bot.id}`,
-            },
-            {
-              text: '« Back to Bot',
-              callbackData: `mybot:${bot.id}`,
-            },
-          ],
+          buttons: [backButton],
         },
       },
     };
   }
 
-  const { token } = await regenerateBotToken(userId, botId);
+  const { token } = await getBotToken(userId, botId);
 
   return {
     text:
-      `Here is the new token for bot ${bot.name}\n` +
+      `API Token for ${bot.name}\n` +
       `[@${username}](https://go.chatify.inputstudios.ru/${username}):\n\n` +
       `${token}\n\n` +
       `⚠️ **WARNING**: Anyone can use this token to control your bot. ` +
@@ -248,10 +245,7 @@ export async function handleBotTokenMenu(context) {
             text: 'Revoke current token',
             callbackData: `mybot:token:revoke:${bot.id}`,
           },
-          {
-            text: '« Back to Bot',
-            callbackData: `mybot:${bot.id}`,
-          },
+          backButton,
         ],
       },
     },

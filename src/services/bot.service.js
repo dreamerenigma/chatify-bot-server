@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../config/firebase.js';
 import { syncBotSearchIndex, deleteBotSearchIndex } from './search-index.service.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 
 const bots = db.collection('Bots');
 const editableFields = ['name', 'username', 'description', 'type', 'avatar', 'managedBotIds', 'platforms', 'capabilities', 'isActive'];
@@ -10,6 +10,46 @@ function createError(message, code) {
   const error = new Error(message);
   error.code = code;
   return error;
+}
+
+function getBotTokenEncryptionKey() {
+  const key = process.env.BOT_TOKEN_ENCRYPTION_KEY;
+
+  if (!key || !/^[0-9a-fA-F]{64}$/.test(key)) {
+    throw createError('BOT_TOKEN_ENCRYPTION_KEY должен содержать 64 hex-символа.', 'TOKEN_ENCRYPTION_CONFIG_ERROR');
+  }
+
+  return Buffer.from(key, 'hex');
+}
+
+function encryptBotToken(token) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', getBotTokenEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(token, 'utf8'), cipher.final()]);
+
+  return { algorithm: 'aes-256-gcm', iv: iv.toString('hex'), authTag: cipher.getAuthTag().toString('hex'), encryptedData: encrypted.toString('hex') };
+}
+
+function decryptBotToken(payload) {
+  if (!payload || payload.algorithm !== 'aes-256-gcm' || typeof payload.iv !== 'string' || typeof payload.authTag !== 'string' || typeof payload.encryptedData !== 'string') {
+    throw createError('Зашифрованный токен отсутствует или повреждён.', 'BOT_TOKEN_NOT_INITIALIZED');
+  }
+
+  try {
+    const decipher = createDecipheriv('aes-256-gcm', getBotTokenEncryptionKey(), Buffer.from(payload.iv, 'hex'));
+
+    decipher.setAuthTag(Buffer.from(payload.authTag, 'hex'));
+
+    const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.encryptedData, 'hex')), decipher.final()]);
+
+    return decrypted.toString('utf8');
+  } catch (error) {
+    if (error.code === 'TOKEN_ENCRYPTION_CONFIG_ERROR') {
+      throw error;
+    }
+
+    throw createError('Не удалось расшифровать токен бота.', 'BOT_TOKEN_DECRYPTION_ERROR');
+  }
 }
 
 function normalizeUsername(value) {
@@ -95,7 +135,9 @@ function validateBotUpdates(input) {
 }
 
 function toBot(document) {
-  return { ...document.data(), id: document.id };
+  const { tokenHash, encryptedToken, ...data } = document.data();
+
+  return { ...data, id: document.id };
 }
 
 function assertRegularBot(data) {
@@ -169,6 +211,7 @@ export async function regenerateBotToken(uid, botId) {
   const secret = randomBytes(32).toString('hex');
   const token = `chatify_${botId}_${secret}`;
   const tokenHash = createHash('sha256').update(token).digest('hex');
+  const encryptedToken = encryptBotToken(token);
 
   await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(botRef);
@@ -183,10 +226,40 @@ export async function regenerateBotToken(uid, botId) {
       throw createError('Бот не найден.', 'BOT_NOT_FOUND');
     }
 
-    transaction.update(botRef, { tokenHash, updatedAt: FieldValue.serverTimestamp() });
+    transaction.update(botRef, { tokenHash, encryptedToken, updatedAt: FieldValue.serverTimestamp() });
   });
 
   return { token };
+}
+
+export async function getBotToken(uid, botId) {
+  if (typeof uid !== 'string' || !uid.trim()) {
+    throw createError('Не передан идентификатор пользователя.', 'INVALID_USER_ID');
+  }
+
+  if (typeof botId !== 'string' || !botId.trim()) {
+    throw createError('Не передан идентификатор бота.', 'INVALID_BOT_ID');
+  }
+
+  const document = await bots.doc(botId).get();
+
+  if (!document.exists) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  const bot = document.data();
+
+  if (bot.ownerId !== uid) {
+    throw createError('Бот не найден.', 'BOT_NOT_FOUND');
+  }
+
+  assertRegularBot(bot);
+
+  if (!bot.encryptedToken) {
+    throw createError('Для этого бота ещё не сохранён зашифрованный токен. Выпустите новый токен.', 'BOT_TOKEN_NOT_INITIALIZED');
+  }
+
+  return { token: decryptBotToken(bot.encryptedToken) };
 }
 
 export async function getBotById(uid, botId) {
@@ -227,6 +300,7 @@ export async function createBot(uid, input) {
   const secret = randomBytes(32).toString('hex');
   const token = `chatify_${botRef.id}_${secret}`;
   const tokenHash = createHash('sha256').update(token).digest('hex');
+  const encryptedToken = encryptBotToken(token);
 
   const data = {
     id: botRef.id,
@@ -246,6 +320,7 @@ export async function createBot(uid, input) {
     isVerified: false,
     usersCount: 0,
     tokenHash,
+    encryptedToken,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
@@ -264,11 +339,7 @@ export async function createBot(uid, input) {
     }
 
     transaction.create(botRef, data);
-
-    transaction.create(usernameRef, {
-      botId: botRef.id,
-      createdAt: FieldValue.serverTimestamp(),
-    });
+    transaction.create(usernameRef, { botId: botRef.id, createdAt: FieldValue.serverTimestamp() });
   });
 
   const createdDocument = await botRef.get();
