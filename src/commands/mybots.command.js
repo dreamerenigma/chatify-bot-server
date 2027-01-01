@@ -134,6 +134,7 @@ export async function handleEditBotMenu(context) {
 export async function handleBotSettingsMenu(context) {
   const { userId, botId } = context;
   const bot = await getBotById(userId, botId);
+  const username = toCamelCase(bot.username);
 
   return {
     text: `Settings for [@${username}](https://go.chatify.inputstudios.ru/${username}).`,
@@ -206,7 +207,10 @@ export async function handleBotTokenMenu(context) {
   const { userId, botId, regenerate = false } = context;
   const bot = await getBotById(userId, botId);
   const username = toCamelCase(bot.username);
-  const backButton = { text: '« Back to Bot', callbackData: `mybot:${bot.id}` };
+  const backButton = {
+    text: '« Back to Bot',
+    callbackData: `mybot:${bot.id}`,
+  };
 
   if (regenerate) {
     const { token } = await regenerateBotToken(userId, botId);
@@ -227,7 +231,36 @@ export async function handleBotTokenMenu(context) {
     };
   }
 
-  const { token } = await getBotToken(userId, botId);
+  let token;
+
+  try {
+    ({ token } = await getBotToken(userId, botId));
+  } catch (error) {
+    if (error.code !== 'BOT_TOKEN_NOT_INITIALIZED') {
+      throw error;
+    }
+
+    return {
+      text:
+        `API Token for ${bot.name}\n` +
+        `[@${username}](https://go.chatify.inputstudios.ru/${username}):\n\n` +
+        `Your current token was created before encrypted token storage was introduced and cannot be displayed again.\n\n` +
+        `Generate a new token to continue.`,
+      metadata: {
+        keyboard: {
+          type: 'inline',
+          columns: 1,
+          buttons: [
+            {
+              text: 'Generate new token',
+              callbackData: `mybot:token:revoke:${bot.id}`,
+            },
+            backButton,
+          ],
+        },
+      },
+    };
+  }
 
   return {
     text:
